@@ -57,7 +57,7 @@ jobs:
         run: |
           kind=none
           case "$ECOSYSTEM:$UPDATE_TYPE" in
-            gomod:version-update:semver-patch|gomod:version-update:semver-minor) kind=go ;;
+            go_modules:version-update:semver-patch|go_modules:version-update:semver-minor) kind=go ;;
             github_actions:*)
               # Every action in the update must come from an allowed publisher.
               if jq -e 'length > 0 and all(.[]; .dependencyName | test("^(actions|docker|github)/"))' <<<"$DEPS" >/dev/null; then
