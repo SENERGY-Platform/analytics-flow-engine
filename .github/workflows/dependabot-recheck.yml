@@ -1,0 +1,36 @@
+# Re-runs dependabot-auto.yml once a day for each Dependabot pull request whose update was too young.
+# A re-run keeps the privileges and Dependabot secrets of the original run.
+name: Dependabot recheck
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  recheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run the waiting checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh pr list --author app/dependabot --state open --json number,headRefOid \
+            --jq '.[] | "\(.number) \(.headRefOid)"' | while read -r pr sha; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/dependabot-auto.yml/runs?head_sha=$sha&per_page=1" \
+              --jq '.workflow_runs[0] | select(.status == "completed") | .id')
+            [ -n "$run" ] || continue
+            waiting=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs" \
+              --jq '[.jobs[] | select(.name == "wait" and .conclusion == "success")] | length')
+            if [ "$waiting" -gt 0 ]; then
+              echo "PR #$pr: re-running $run"
+              gh run rerun "$run"
+            fi
+          done

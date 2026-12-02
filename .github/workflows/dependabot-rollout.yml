@@ -1,0 +1,98 @@
+# Rolls a Go update merged by dependabot-auto.yml out to the senergy cluster: once the image of the
+# merge commit is built, it sets the new tag in rancher-2-defs on branch senergy. prodnew stays manual.
+name: Dependabot rollout
+
+on:
+  workflow_run:
+    workflows: ['[builder] CI for releases']
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/senergy-platform/analytics-flow-engine
+  R2D_FILE: analytics/analytics-flow-engine/app/kustomization.yaml
+
+jobs:
+  rollout:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      contains(github.event.workflow_run.head_commit.message, 'Auto-merged-update: go')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: dependabot-rollout
+      cancel-in-progress: false
+    steps:
+      - name: Find the version tag of the built commit
+        id: tag
+        shell: bash
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          tags=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" \
+            | awk -v sha="$SHA" '$1 == sha { sub("refs/tags/", "", $2); sub("\\^\\{\\}$", "", $2); print $2 }' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -u || true)
+          if [ -z "$tags" ] || [ "$(wc -l <<<"$tags")" -ne 1 ]; then
+            echo "::error::expected exactly one version tag on $SHA, found: ${tags:-none}"
+            exit 1
+          fi
+          echo "tag=$tags" >> "$GITHUB_OUTPUT"
+      - name: Check that the image exists
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: docker buildx imagetools inspect "$IMAGE:$TAG"
+      - name: Token for rancher-2-defs
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+          owner: SENERGY-Platform
+          repositories: rancher-2-defs
+          permission-contents: write
+      - name: Set the tag on branch senergy
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          MESSAGE: ${{ github.event.workflow_run.head_commit.message }}
+        run: |
+          git clone -q --filter=blob:none --branch senergy \
+            "https://x-access-token:${GH_TOKEN}@github.com/SENERGY-Platform/rancher-2-defs.git" r2d
+          cd r2d
+          current=$(yq '.images[] | select(.name == env(IMAGE)) | .newTag' "$R2D_FILE")
+          if [ -z "$current" ] || [ "$current" = null ]; then
+            echo "::error::$IMAGE has no newTag in $R2D_FILE"
+            exit 1
+          fi
+          # Never downgrade: someone may have rolled a newer version by hand meanwhile.
+          if [ "$(printf '%s\n%s\n' "$current" "$TAG" | sort -V | tail -1)" != "$TAG" ] || [ "$current" = "$TAG" ]; then
+            echo "senergy already runs $current, nothing to do"
+            exit 0
+          fi
+          # A line edit keeps the file's formatting, which a yq write would not.
+          sed -i "\#^[[:space:]]*- name: ${IMAGE}[[:space:]]*\$#,/newTag:/ s#newTag: .*#newTag: ${TAG}#" "$R2D_FILE"
+          if [ "$(git diff --numstat)" != "$(printf '1\t1\t%s' "$R2D_FILE")" ] \
+            || [ "$(yq '.images[] | select(.name == env(IMAGE)) | .newTag' "$R2D_FILE")" != "$TAG" ]; then
+            echo "::error::the edit did not change exactly the tag line of $IMAGE"
+            git diff
+            exit 1
+          fi
+          git diff
+          bot_id=$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          ghsa=$(grep -oE '^Advisory: GHSA-[a-z0-9-]+' <<<"$MESSAGE" | cut -d' ' -f2 || true)
+          git commit -q -am "chore(${GITHUB_REPOSITORY#*/}): roll to $TAG" \
+            -m "Dependabot update${ghsa:+ for $ghsa} merged automatically in ${GITHUB_REPOSITORY}@${SHA}."
+          for _ in 1 2 3 4 5; do
+            git push -q origin HEAD:senergy && exit 0
+            git pull -q --rebase origin senergy
+          done
+          echo "::error::push to senergy failed five times"
+          exit 1
