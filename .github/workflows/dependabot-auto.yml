@@ -30,13 +30,14 @@ jobs:
       ghsa: ${{ steps.meta.outputs.ghsa-id }}
       deps: ${{ steps.meta.outputs.updated-dependencies-json }}
     steps:
-      - name: Token for the alert lookup
+      - name: Token for the alert lookup and the label
         id: app
         uses: actions/create-github-app-token@v3
         with:
           client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
           permission-vulnerability-alerts: read
+          permission-pull-requests: write
       - name: Read the update
         id: meta
         uses: dependabot/fetch-metadata@v3
@@ -93,6 +94,26 @@ jobs:
           [ "$age_hours" -lt $((MIN_AGE_DAYS * 24)) ] || ready=true
           echo "age=${age_hours}h minimum=$((MIN_AGE_DAYS * 24))h ready=$ready"
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      # Every Dependabot pull request this workflow sees gets a review/ label, so a pull request
+      # without one means the workflow did not run at all. Without this step an update the
+      # automation never handles, say a Docker image, would look the same as a broken run.
+      - name: Say what the review will do with this update
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          KIND: ${{ steps.check.outputs.kind }}
+        run: |
+          [ "$KIND" = none ] && label=skipped || label=pending
+          args=(--add-label "review/$label")
+          for l in $(gh pr view "$PR" --json labels \
+                       --jq '.labels[].name | select(startswith("review/"))'); do
+            [ "$l" = "review/$label" ] || args+=(--remove-label "$l")
+          done
+          # A missing label must not stop the update.
+          gh pr edit "$PR" "${args[@]}" || echo "::warning::could not set review/$label"
 
   # dependabot-recheck.yml looks for this job to know which runs to repeat.
   wait:
