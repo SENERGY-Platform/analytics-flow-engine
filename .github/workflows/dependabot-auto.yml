@@ -380,6 +380,22 @@ jobs:
           [ -n "$RESULT" ] || RESULT='{}'
           verdict=$(jq -r '.verdict // "none"' <<<"$RESULT")
           summary=$(jq -r '.summary // "No review result."' <<<"$RESULT")
+          # The verdict as a label on the pull request itself. The exporter reads it from the
+          # listing it already makes, and an eligible pull request without one says that the
+          # automation never got this far.
+          label=error
+          if [ -n "$GUARD" ]; then
+            label=guard
+          elif [ "$REVIEW" = success ] && [ "$verdict" != none ]; then
+            label="$verdict"
+          fi
+          args=(--add-label "review/$label")
+          for l in $(gh pr view "$PR" --json labels \
+                       --jq '.labels[].name | select(startswith("review/"))'); do
+            [ "$l" = "review/$label" ] || args+=(--remove-label "$l")
+          done
+          # A missing label must not hold up the merge.
+          gh pr edit "$PR" "${args[@]}" || echo "::warning::could not set review/$label"
           {
             echo "**Dependabot auto-merge** (${KIND}${GHSA:+, security update $GHSA})"
             echo
