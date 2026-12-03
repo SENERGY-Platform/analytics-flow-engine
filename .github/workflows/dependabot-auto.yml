@@ -118,6 +118,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Not anthropics/claude-code-action: it sets CLAUDE_CODE_ENTRYPOINT=claude-code-github-action,
+      # and the billing check refuses the promotional credit of this organization for that entrypoint
+      # with "Credit balance is too low" (anthropics/claude-code-action#2134). The same key works
+      # through the CLI, which is all this job needs.
+      - name: Install Claude Code
+        shell: bash
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.335
+          claude --version
       - uses: actions/setup-go@v6
         if: needs.meta.outputs.kind == 'go'
         with:
@@ -187,12 +196,11 @@ jobs:
       - name: Review the Go update
         id: claude-go
         if: needs.meta.outputs.kind == 'go' && steps.collect-go.outputs.guard == ''
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ github.token }}
-          allowed_bots: dependabot[bot]
-          prompt: |
+        shell: bash
+        timeout-minutes: 25
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: |
             You review a Dependabot update of Go modules for this repository. If you answer "safe" and
             the tests pass, it is merged and can be rolled out to production without a human looking at it.
 
@@ -222,11 +230,24 @@ jobs:
             Do not run code: the tests run in a separate job.
             In the summary write two to five sentences for the maintainers: what changed upstream,
             whether this repository is affected, and the reason for the verdict.
-          claude_args: >-
-            --model claude-opus-5-5
-            --max-turns 60
-            --allowedTools Read,Grep,Glob
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["safe","unsafe"]},"summary":{"type":"string"}},"required":["verdict","summary"],"additionalProperties":false}'
+        run: |
+          out="$RUNNER_TEMP/review.json"
+          # A refused or aborted run still writes its reason into the file, so the checks below
+          # report it instead of the shell ending the step on the exit code alone.
+          claude -p "$PROMPT" \
+            --model claude-opus-5-5 \
+            --max-turns 60 \
+            --allowedTools Read,Grep,Glob \
+            --disallowedTools Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Task \
+            --output-format json \
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["safe","unsafe"]},"summary":{"type":"string"}},"required":["verdict","summary"],"additionalProperties":false}' > "$out" || true
+          [ -s "$out" ] || { echo "::error::the review wrote no output at all"; exit 1; }
+          jq -r '"is_error=\(.is_error) turns=\(.num_turns) cost=\(.total_cost_usd)"' "$out"
+          if [ "$(jq -r '.is_error' "$out")" != false ] || ! jq -e '.structured_output' "$out" >/dev/null; then
+            echo "::error::the review returned no verdict: $(jq -r '.result // "no result"' "$out" | head -c 300)"
+            exit 1
+          fi
+          printf 'structured_output=%s\n' "$(jq -c '.structured_output' "$out")" >> "$GITHUB_OUTPUT"
       - name: Collect the old and new action definitions and the release notes
         id: collect-actions
         if: needs.meta.outputs.kind == 'actions'
@@ -268,12 +289,11 @@ jobs:
       - name: Review the Actions update
         id: claude-actions
         if: needs.meta.outputs.kind == 'actions'
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ github.token }}
-          allowed_bots: dependabot[bot]
-          prompt: |
+        shell: bash
+        timeout-minutes: 25
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT: |
             You review a Dependabot update of GitHub Actions in this repository's workflows. If you answer
             "safe" and the tests pass, it is merged without a human looking at it. The tests cover only
             the test workflow: a build or release workflow that breaks fails only after the merge.
@@ -298,11 +318,24 @@ jobs:
             Answer "unsafe" if any check fails, if the definitions or notes are missing, or if you are
             not sure. In the summary write two to five sentences for the maintainers: what changed,
             which workflows use it, and the reason for the verdict.
-          claude_args: >-
-            --model claude-opus-5-5
-            --max-turns 40
-            --allowedTools Read,Grep,Glob
-            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["safe","unsafe"]},"summary":{"type":"string"}},"required":["verdict","summary"],"additionalProperties":false}'
+        run: |
+          out="$RUNNER_TEMP/review.json"
+          # A refused or aborted run still writes its reason into the file, so the checks below
+          # report it instead of the shell ending the step on the exit code alone.
+          claude -p "$PROMPT" \
+            --model claude-opus-5-5 \
+            --max-turns 40 \
+            --allowedTools Read,Grep,Glob \
+            --disallowedTools Bash,Write,Edit,NotebookEdit,WebFetch,WebSearch,Task \
+            --output-format json \
+            --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["safe","unsafe"]},"summary":{"type":"string"}},"required":["verdict","summary"],"additionalProperties":false}' > "$out" || true
+          [ -s "$out" ] || { echo "::error::the review wrote no output at all"; exit 1; }
+          jq -r '"is_error=\(.is_error) turns=\(.num_turns) cost=\(.total_cost_usd)"' "$out"
+          if [ "$(jq -r '.is_error' "$out")" != false ] || ! jq -e '.structured_output' "$out" >/dev/null; then
+            echo "::error::the review returned no verdict: $(jq -r '.result // "no result"' "$out" | head -c 300)"
+            exit 1
+          fi
+          printf 'structured_output=%s\n' "$(jq -c '.structured_output' "$out")" >> "$GITHUB_OUTPUT"
 
   finish:
     needs: [meta, tests, review]
