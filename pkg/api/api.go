@@ -31,7 +31,7 @@ import (
 	"github.com/SENERGY-Platform/analytics-flow-engine/lib/exports"
 	analytics_serving_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/analytics-serving-api"
 	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/config"
-	devicemanager_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/device-manager-api"
+	devicerepository_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/device-repository-api"
 	kafka_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/kafka-api"
 	kafka2mqtt_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/kafka2mqtt-api"
 	kubernetes_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/kubernetes-api"
@@ -86,7 +86,7 @@ func CreateServer(ctx context.Context, cfg *config.Config, pipelineService servi
 	parser := parsing_api.NewParsingApi(cfg.ParserApiEndpoint)
 	permission := permission_api.NewPermissionApi(cfg.PermissionApiEndpoint)
 	kafka2mqtt := kafka2mqtt_api.NewKafka2MqttApi(cfg.Kafka2MqttApiEndpoint, &cfg.Mqtt)
-	deviceManager := devicemanager_api.NewDeviceManagerApi(cfg.DeviceManagerApiEndpoint)
+	deviceRepository := devicerepository_api.NewDeviceRepositoryApi(cfg.DeviceRepositoryApiEndpoint)
 	// A nil interface, not a nil *AnalyticsServingApi: the engine tests the interface
 	// against nil to tell the two modes apart.
 	var exportLister exports.Lister
@@ -96,7 +96,7 @@ func CreateServer(ctx context.Context, cfg *config.Config, pipelineService servi
 	} else {
 		util.Logger.InfoContext(ctx, "import exports: analytics_serving_api_endpoint is empty, operators read imports from Kafka")
 	}
-	flowEngine := service.NewFlowEngine(driver, parser, permission, kafka2mqtt, deviceManager, pipelineService, exportLister, mqtt)
+	flowEngine := service.NewFlowEngine(driver, parser, permission, kafka2mqtt, deviceRepository, pipelineService, exportLister, mqtt)
 	flowEngine.Sync()
 
 	port := strconv.FormatInt(int64(cfg.ServerPort), 10)

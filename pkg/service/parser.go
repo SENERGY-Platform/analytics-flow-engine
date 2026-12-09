@@ -68,14 +68,14 @@ func createOperatorConfig(parsedPipeline parser.Pipeline) (pipeline pipe.Pipelin
 	return pipeline
 }
 
-func createLocalDeviceTopic(ctx context.Context, deviceID, serviceID, userID, token string, deviceManagerService DeviceManagerService) (string, models.Service, error) {
+func createLocalDeviceTopic(ctx context.Context, deviceID, serviceID, userID, token string, deviceRepositoryService DeviceRepositoryService) (string, models.Service, error) {
 	// Load local device id and service name as they are used in local mqtt topics of the device
-	device, err := deviceManagerService.GetDevice(ctx, deviceID, userID, token)
+	device, err := deviceRepositoryService.GetDevice(ctx, deviceID, userID, token)
 	localService := models.Service{}
 	if err != nil {
 		return "", localService, err
 	}
-	deviceType, err := deviceManagerService.GetDeviceType(ctx, device.DeviceTypeId, userID, token)
+	deviceType, err := deviceRepositoryService.GetDeviceType(ctx, device.DeviceTypeId, userID, token)
 	if err != nil {
 		return "", localService, err
 	}
@@ -101,7 +101,7 @@ func createLocalValuePath(_ models.Service, path string) string {
 
 func addOperatorConfigs(ctx context.Context, pipelineRequest lib.PipelineRequest,
 	tmpPipeline pipe.Pipeline,
-	deviceManagerService DeviceManagerService,
+	deviceRepositoryService DeviceRepositoryService,
 	userID, token string) (operators []pipe.Operator, err error) {
 	// Add operator configs and input topics of the first operators (input topics of later operators are configured by the parser)
 	operatorIds := make([]string, 0)
@@ -140,7 +140,7 @@ func addOperatorConfigs(ctx context.Context, pipelineRequest lib.PipelineRequest
 								if len(filterIds) > 0 {
 									filterId = filterIds[topicKey]
 								}
-								topicName, localService, err = createLocalDeviceTopic(ctx, filterId, topicName, userID, token, deviceManagerService)
+								topicName, localService, err = createLocalDeviceTopic(ctx, filterId, topicName, userID, token, deviceRepositoryService)
 								if err != nil {
 									return
 								}

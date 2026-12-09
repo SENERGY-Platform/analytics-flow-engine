@@ -69,7 +69,7 @@ type Kafka2MqttApiService interface {
 	RemoveInstance(ctx context.Context, id, pipelineID, userID, token string) error
 }
 
-type DeviceManagerService interface {
+type DeviceRepositoryService interface {
 	GetDevice(ctx context.Context, deviceID, userID, token string) (models.Device, error)
 	GetDeviceType(ctx context.Context, deviceTypeID, userID, token string) (models.DeviceType, error)
 }

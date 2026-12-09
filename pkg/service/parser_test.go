@@ -120,14 +120,14 @@ func TestParser_createPipeline(t *testing.T) {
 	}
 }
 
-type MockDeviceManagerService struct {
+type MockDeviceRepositoryService struct {
 }
 
-func (m MockDeviceManagerService) GetDevice(_ context.Context, _, _, _ string) (models.Device, error) {
+func (m MockDeviceRepositoryService) GetDevice(_ context.Context, _, _, _ string) (models.Device, error) {
 	return models.Device{}, nil
 }
 
-func (m MockDeviceManagerService) GetDeviceType(_ context.Context, _, _, _ string) (models.DeviceType, error) {
+func (m MockDeviceRepositoryService) GetDeviceType(_ context.Context, _, _, _ string) (models.DeviceType, error) {
 	return models.DeviceType{}, nil
 }
 
@@ -247,8 +247,8 @@ func TestParser_addStartingOperatorConfigs(t *testing.T) {
 		fmt.Println(err)
 	}
 	pipeline := createOperatorConfig(parsedPipeline)
-	deviceManagerService := MockDeviceManagerService{}
-	configuredOperators, err := addOperatorConfigs(context.Background(), pipelineRequest, pipeline, deviceManagerService, "", "")
+	deviceRepositoryService := MockDeviceRepositoryService{}
+	configuredOperators, err := addOperatorConfigs(context.Background(), pipelineRequest, pipeline, deviceRepositoryService, "", "")
 	if err != nil {
 		fmt.Println(err)
 	}
@@ -290,7 +290,7 @@ func TestParser_addOperatorConfigsKeepsInputSelectionAspectIds(t *testing.T) {
 	nodeId := pipelineRequest.Nodes[0].NodeId
 	pipelineRequest.Nodes[0].InputSelections = selections
 
-	operators, err := addOperatorConfigs(context.Background(), pipelineRequest, createOperatorConfig(parsedPipeline), MockDeviceManagerService{}, "", "")
+	operators, err := addOperatorConfigs(context.Background(), pipelineRequest, createOperatorConfig(parsedPipeline), MockDeviceRepositoryService{}, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,12 +405,12 @@ func TestParser_addStartingOperatorConfigsTwoTimesSimple(t *testing.T) {
 		fmt.Println(err)
 	}
 	pipeline := createOperatorConfig(parsedPipeline)
-	configuredOperators, err := addOperatorConfigs(context.Background(), pipelineRequest, pipeline, MockDeviceManagerService{}, "", "")
+	configuredOperators, err := addOperatorConfigs(context.Background(), pipelineRequest, pipeline, MockDeviceRepositoryService{}, "", "")
 	if err != nil {
 		fmt.Println(err)
 	}
 	pipeline.Operators = configuredOperators
-	configuredOperators, err = addOperatorConfigs(context.Background(), pipelineRequest2, pipeline, MockDeviceManagerService{}, "", "")
+	configuredOperators, err = addOperatorConfigs(context.Background(), pipelineRequest2, pipeline, MockDeviceRepositoryService{}, "", "")
 	if err != nil {
 		fmt.Println(err)
 	}
@@ -554,12 +554,12 @@ func TestParser_addStartingOperatorConfigsTwoTimes(t *testing.T) {
 		fmt.Println(err)
 	}
 	pipeline := createOperatorConfig(parsedPipeline)
-	configuredOperators, err := addOperatorConfigs(context.Background(), pipelineRequest, pipeline, MockDeviceManagerService{}, "", "")
+	configuredOperators, err := addOperatorConfigs(context.Background(), pipelineRequest, pipeline, MockDeviceRepositoryService{}, "", "")
 	if err != nil {
 		fmt.Println(err)
 	}
 	pipeline.Operators = configuredOperators
-	configuredOperators, err = addOperatorConfigs(context.Background(), pipelineRequest2, pipeline, MockDeviceManagerService{}, "", "")
+	configuredOperators, err = addOperatorConfigs(context.Background(), pipelineRequest2, pipeline, MockDeviceRepositoryService{}, "", "")
 	if err != nil {
 		fmt.Println(err)
 	}

@@ -48,17 +48,17 @@ type KubernetesConfig struct {
 }
 
 type Config struct {
-	Mqtt                     MqttConfig       `json:"mqtt" env_var:"MQTT_CONFIG"`
-	Logger                   LoggerConfig     `json:"logger" env_var:"LOGGER_CONFIG"`
-	URLPrefix                string           `json:"url_prefix" env_var:"URL_PREFIX"`
-	ServerPort               int              `json:"server_port" env_var:"SERVER_PORT"`
-	Kubernetes               KubernetesConfig `json:"rancher2" env_var:"RANCHER2_CONFIG"`
-	Debug                    bool             `json:"debug" env_var:"DEBUG"`
-	ParserApiEndpoint        string           `json:"parser_api_endpoint" env_var:"PARSER_API_ENDPOINT"`
-	PermissionApiEndpoint    string           `json:"permission_api_endpoint" env_var:"PERMISSION_API_ENDPOINT"`
-	Kafka2MqttApiEndpoint    string           `json:"kafka2mqtt_api_endpoint" env_var:"KAFKA2MQTT_API_ENDPOINT"`
-	DeviceManagerApiEndpoint string           `json:"device_manager_api_endpoint" env_var:"DEVICE_MANAGER_API_ENDPOINT"`
-	PipelineApiEndpoint      string           `json:"pipeline_api_endpoint" env_var:"PIPELINE_API_ENDPOINT"`
+	Mqtt                        MqttConfig       `json:"mqtt" env_var:"MQTT_CONFIG"`
+	Logger                      LoggerConfig     `json:"logger" env_var:"LOGGER_CONFIG"`
+	URLPrefix                   string           `json:"url_prefix" env_var:"URL_PREFIX"`
+	ServerPort                  int              `json:"server_port" env_var:"SERVER_PORT"`
+	Kubernetes                  KubernetesConfig `json:"rancher2" env_var:"RANCHER2_CONFIG"`
+	Debug                       bool             `json:"debug" env_var:"DEBUG"`
+	ParserApiEndpoint           string           `json:"parser_api_endpoint" env_var:"PARSER_API_ENDPOINT"`
+	PermissionApiEndpoint       string           `json:"permission_api_endpoint" env_var:"PERMISSION_API_ENDPOINT"`
+	Kafka2MqttApiEndpoint       string           `json:"kafka2mqtt_api_endpoint" env_var:"KAFKA2MQTT_API_ENDPOINT"`
+	DeviceRepositoryApiEndpoint string           `json:"device_repository_api_endpoint" env_var:"DEVICE_REPOSITORY_API_ENDPOINT"`
+	PipelineApiEndpoint         string           `json:"pipeline_api_endpoint" env_var:"PIPELINE_API_ENDPOINT"`
 	// AnalyticsServingApiEndpoint is where the exports of an import are looked up
 	// at deployment, so an operator can read the import's history from timescale
 	// instead of its short-lived Kafka topic. Empty, the default, switches the

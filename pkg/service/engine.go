@@ -42,12 +42,12 @@ import (
 )
 
 type FlowEngine struct {
-	driver               Driver
-	parsingService       ParsingApiService
-	permissionService    PermissionApiService
-	kafak2mqttService    Kafka2MqttApiService
-	deviceManagerService DeviceManagerService
-	pipelineService      PipelineApiService
+	driver                  Driver
+	parsingService          ParsingApiService
+	permissionService       PermissionApiService
+	kafak2mqttService       Kafka2MqttApiService
+	deviceRepositoryService DeviceRepositoryService
+	pipelineService         PipelineApiService
 	// exportLister looks up the exports of imports. Nil when no analytics-serving
 	// endpoint is configured; operators then read imports from Kafka.
 	exportLister exports.Lister
@@ -69,21 +69,21 @@ func NewFlowEngine(
 	parsingService ParsingApiService,
 	permissionService PermissionApiService,
 	kafak2mqttService Kafka2MqttApiService,
-	deviceManagerService DeviceManagerService,
+	deviceRepositoryService DeviceRepositoryService,
 	pipelineService PipelineApiService,
 	exportLister exports.Lister,
 	mqtt Publisher) *FlowEngine {
 	f := &FlowEngine{
-		driver:                driver,
-		parsingService:        parsingService,
-		permissionService:     permissionService,
-		kafak2mqttService:     kafak2mqttService,
-		deviceManagerService:  deviceManagerService,
-		pipelineService:       pipelineService,
-		exportLister:          exportLister,
-		mqtt:                  mqtt,
-		locks:                 newPipelineLocks(),
-		registryRetryInterval: defaultRegistryRetryInterval,
+		driver:                  driver,
+		parsingService:          parsingService,
+		permissionService:       permissionService,
+		kafak2mqttService:       kafak2mqttService,
+		deviceRepositoryService: deviceRepositoryService,
+		pipelineService:         pipelineService,
+		exportLister:            exportLister,
+		mqtt:                    mqtt,
+		locks:                   newPipelineLocks(),
+		registryRetryInterval:   defaultRegistryRetryInterval,
 	}
 	return f
 }
@@ -413,7 +413,7 @@ func (f *FlowEngine) setupPipeline(ctx context.Context, pipelineRequest lib.Pipe
 	pipeline := setPipelineModel(pipelineRequest, parsedPipeline)
 	tmpPipeline := createOperatorConfig(parsedPipeline)
 
-	configuredOperators, err := addOperatorConfigs(ctx, pipelineRequest, tmpPipeline, f.deviceManagerService, userId, token)
+	configuredOperators, err := addOperatorConfigs(ctx, pipelineRequest, tmpPipeline, f.deviceRepositoryService, userId, token)
 	if err != nil {
 		return nil, err
 	}
