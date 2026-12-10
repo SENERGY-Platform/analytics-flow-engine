@@ -152,6 +152,8 @@ jobs:
         if: needs.meta.outputs.kind == 'go'
         with:
           go-version-file: go.mod
+          # No cache: the tests job runs the updated code and could leave a module cache behind that this review would read.
+          cache: false
       - name: Collect the advisory and the upstream diff, and check it for risky changes
         id: collect-go
         if: needs.meta.outputs.kind == 'go'
