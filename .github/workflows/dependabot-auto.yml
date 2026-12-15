@@ -135,6 +135,7 @@ jobs:
     outputs:
       guard: ${{ steps.collect-go.outputs.guard }}
       result: ${{ steps.claude-go.outputs.structured_output || steps.claude-actions.outputs.structured_output }}
+      verdict: ${{ steps.claude-go.outputs.verdict || steps.claude-actions.outputs.verdict }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -274,6 +275,10 @@ jobs:
             echo "::error::the review returned no verdict: $(jq -r '.result // "no result"' "$out" | head -c 300)"
             exit 1
           fi
+          # GitHub drops a job output that holds a value it masks as a secret. The verdict therefore goes
+          # out on its own, and the log keeps the summary with such a value shown as ***.
+          jq -r '"Verdict: \(.structured_output.verdict)\n\(.structured_output.summary)"' "$out"
+          printf 'verdict=%s\n' "$(jq -r '.structured_output.verdict' "$out")" >> "$GITHUB_OUTPUT"
           printf 'structured_output=%s\n' "$(jq -c '.structured_output' "$out")" >> "$GITHUB_OUTPUT"
       - name: Collect the old and new action definitions and the release notes
         id: collect-actions
@@ -366,6 +371,10 @@ jobs:
             echo "::error::the review returned no verdict: $(jq -r '.result // "no result"' "$out" | head -c 300)"
             exit 1
           fi
+          # GitHub drops a job output that holds a value it masks as a secret. The verdict therefore goes
+          # out on its own, and the log keeps the summary with such a value shown as ***.
+          jq -r '"Verdict: \(.structured_output.verdict)\n\(.structured_output.summary)"' "$out"
+          printf 'verdict=%s\n' "$(jq -r '.structured_output.verdict' "$out")" >> "$GITHUB_OUTPUT"
           printf 'structured_output=%s\n' "$(jq -c '.structured_output' "$out")" >> "$GITHUB_OUTPUT"
 
   finish:
@@ -407,10 +416,15 @@ jobs:
           REVIEW: ${{ needs.review.result }}
           GUARD: ${{ needs.review.outputs.guard }}
           RESULT: ${{ needs.review.outputs.result }}
+          VERDICT: ${{ needs.review.outputs.verdict }}
         run: |
           [ -n "$RESULT" ] || RESULT='{}'
           verdict=$(jq -r '.verdict // "none"' <<<"$RESULT")
           summary=$(jq -r '.summary // "No review result."' <<<"$RESULT")
+          if [ "$verdict" = none ] && [ -n "$VERDICT" ]; then
+            # The review answered, but its summary contains a masked value: a person has to look.
+            summary="Claude answered \"$VERDICT\", but GitHub withheld the summary because it contains a value registered as a secret. The review step in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID shows it with *** in its place."
+          fi
           # The verdict as a label on the pull request itself. The exporter reads it from the
           # listing it already makes, and an eligible pull request without one says that the
           # automation never got this far.
