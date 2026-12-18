@@ -4,7 +4,7 @@ name: Dependabot rollout
 
 on:
   workflow_run:
-    workflows: ['[builder] CI for releases']
+    workflows: ['\[builder\] CI for releases']
     types: [completed]
     branches: [master]
 
