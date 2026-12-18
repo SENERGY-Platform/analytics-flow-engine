@@ -45,13 +45,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
       - name: Replace version in docs/swagger.json
-        uses: richardrigutins/replace-in-files@v2
+        uses: richardrigutins/replace-in-files@v3
         with:
           files: 'docs/swagger.json'
           search-text: '{version}'
           replacement-text: ${{ needs.version.outputs.tag }}
       - name: Replace version in main.go
-        uses: richardrigutins/replace-in-files@v2
+        uses: richardrigutins/replace-in-files@v3
         with:
           files: 'main.go'
           search-text: '{version}'
