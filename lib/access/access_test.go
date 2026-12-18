@@ -171,6 +171,41 @@ func TestADenialNamesTheResource(t *testing.T) {
 	}
 }
 
+// The text is what both consumers log and what a caller already reads; the type is
+// an addition, not a replacement.
+func TestADenialKeepsItsMessageAndNamesTheResourceAsAType(t *testing.T) {
+	checker := &fakeChecker{denied: map[string]bool{ResourcePipelines: true}}
+	err := CheckTopics(checker, "tok", []pipe.InputTopic{
+		{Name: "o", FilterType: FilterTypeOperator, FilterValue: "op-1:pipe-9"},
+	}, Options{})
+	if want := "access denied: no execute access on analytics-pipelines: pipe-9"; err == nil || err.Error() != want {
+		t.Fatalf("error = %v, want %q", err, want)
+	}
+	var denied *DeniedError
+	if !errors.As(err, &denied) {
+		t.Fatalf("error = %#v, want a *DeniedError", err)
+	}
+	if denied.Resource != ResourcePipelines || !reflect.DeepEqual(denied.IDs, []string{"pipe-9"}) {
+		t.Errorf("denied = %+v, want analytics-pipelines [pipe-9]", denied)
+	}
+}
+
+// A reference in the other platform order, "pipelineId:operatorId", is checked as
+// written: this package has no way to tell it is swapped, and must not guess.
+func TestASwappedOperatorReferenceIsCheckedAsWritten(t *testing.T) {
+	checker := &fakeChecker{}
+	err := CheckTopics(checker, "tok", []pipe.InputTopic{
+		{Name: "o", FilterType: FilterTypeOperator, FilterValue: "pipe-9:op-1"},
+	}, Options{})
+	if err != nil {
+		t.Fatalf("CheckTopics: %v", err)
+	}
+	if len(checker.calls) != 1 || checker.calls[0].resource != ResourcePipelines ||
+		!reflect.DeepEqual(checker.calls[0].ids, []string{"op-1"}) {
+		t.Errorf("calls = %+v, want one pipeline check of op-1", checker.calls)
+	}
+}
+
 func TestAnUnreachablePlatformIsNotAPass(t *testing.T) {
 	boom := errors.New("connection refused")
 	checker := &fakeChecker{err: boom}

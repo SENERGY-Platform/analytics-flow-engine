@@ -28,6 +28,18 @@
 // The unit of authorization is the input topic, not the storage behind it. A
 // topic backed by timescale and a topic replayed from Kafka are authorized
 // identically, which is the property that makes this cover the Kafka path too.
+//
+// An operator input names the operator it reads as "operatorId:pipelineId" -- the
+// order of filterIds in the flow engine's pipeline request, which Operator Lib reads
+// from FilterValue unchanged. Other SENERGY interfaces join the same two ids the other
+// way round, "pipelineId:operatorId": the export filter of analytics-serving, the
+// filter of kafka2mqtt-manager and the filter_ids of process deployments. Both orders
+// are in stored data, so neither side can switch. A reference in the wrong order
+// reaches this package as an operator id where the pipeline id belongs and is refused
+// as a DeniedError on ResourcePipelines, which this package cannot tell from a real
+// refusal. The flow engine looks into that refusal itself and rejects or corrects the
+// swapped reference (its swapped_filter_id_handling setting); any other caller gets
+// the refusal unchanged.
 package access
 
 import (
@@ -62,6 +74,23 @@ const (
 // ErrDenied is returned when the platform refuses one of the checks. Callers
 // wrap it in whatever their transport calls a refusal.
 var ErrDenied = errors.New("access denied")
+
+// DeniedError is what Check returns for a refusal. It names the refused resource, so
+// a caller can react to a refusal of one resource without parsing the message.
+// errors.Is(err, ErrDenied) holds for it, and its message is the one Check returned
+// before the type existed.
+type DeniedError struct {
+	Resource string
+	IDs      []string
+}
+
+func (e *DeniedError) Error() string {
+	return fmt.Sprintf("%s: no execute access on %s: %s", ErrDenied, e.Resource, strings.Join(e.IDs, ", "))
+}
+
+func (e *DeniedError) Unwrap() error {
+	return ErrDenied
+}
 
 // ErrUncheckable is returned for a topic this package cannot authorize at all --
 // an unknown filter type, or an operator reference it cannot resolve to a
@@ -218,8 +247,7 @@ func Check(checker Checker, token, resource string, ids []string) error {
 		return fmt.Errorf("access: cannot check execute access on %s: %w", resource, err)
 	}
 	if !ok {
-		return fmt.Errorf("%w: no execute access on %s: %s",
-			ErrDenied, resource, strings.Join(ids, ", "))
+		return &DeniedError{Resource: resource, IDs: ids}
 	}
 	return nil
 }
