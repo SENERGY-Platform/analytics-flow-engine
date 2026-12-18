@@ -88,7 +88,9 @@ func postPipelines(flowEngine service.FlowEngine) (string, string, gin.HandlerFu
 // @Summary Start a pipeline
 // @Description	Starts a pipeline
 // @Tags Pipeline
+// @Accept json
 // @Produce json
+// @Param request body lib.PipelineRequest true "Pipeline request"
 // @Success	200 {object} pipeApi.Pipeline
 // @Failure 400 {string} MessageBadInput
 // @Failure	401 {string} MessageUnauthorized
@@ -119,7 +121,9 @@ func postPipeline(flowEngine service.FlowEngine) (string, string, gin.HandlerFun
 // @Summary Update a pipeline
 // @Description	Updates a pipeline
 // @Tags Pipeline
+// @Accept json
 // @Produce json
+// @Param request body lib.PipelineRequest true "Pipeline request"
 // @Failure 400 {string} MessageBadInput
 // @Failure	401 {string} MessageUnauthorized
 // @Failure	403 {string} MessageForbidden

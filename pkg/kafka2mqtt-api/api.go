@@ -33,8 +33,11 @@ func (api *Kafka2MqttApi) StartOperatorInstance(ctx context.Context, operatorNam
 	instanceConfig := Instance{
 		Topic:      kafkaTopic,
 		FilterType: "operatorId",
-		Filter:     pipelineId + ":" + operatorID,
-		UserId:     userID,
+		// "pipelineId:operatorId" on purpose: it is kafka2mqtt-manager's filter
+		// format, the reverse of filterIds in this service's own pipeline request
+		// ("operatorId:pipelineId"). Both are in stored data, so neither can change.
+		Filter: pipelineId + ":" + operatorID,
+		UserId: userID,
 		Values: []Value{
 			{
 				Name: mqttTopic,

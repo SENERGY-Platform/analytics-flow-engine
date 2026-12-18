@@ -361,6 +361,9 @@
         "/pipeline": {
             "put": {
                 "description": "Updates a pipeline",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -368,6 +371,17 @@
                     "Pipeline"
                 ],
                 "summary": "Update a pipeline",
+                "parameters": [
+                    {
+                        "description": "Pipeline request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lib.PipelineRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "400": {
                         "description": "Bad Request",
@@ -403,6 +417,9 @@
             },
             "post": {
                 "description": "Starts a pipeline",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -410,6 +427,17 @@
                     "Pipeline"
                 ],
                 "summary": "Start a pipeline",
+                "parameters": [
+                    {
+                        "description": "Pipeline request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/lib.PipelineRequest"
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -800,6 +828,114 @@
                 "selectableId": {
                     "description": "either device or group. can be used for SNRGY-1172, needed to update devices in group",
                     "type": "string"
+                }
+            }
+        },
+        "lib.NodeConfig": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "lib.NodeInput": {
+            "type": "object",
+            "properties": {
+                "filterIds": {
+                    "description": "FilterIds are the comma-separated ids the input reads, per FilterType: device\nids, import instance ids, or operator references. An operator reference is\n\"\u003coperator id\u003e:\u003cpipeline id\u003e\" of a deployed pipeline, or a bare operator id of\nthe same pipeline. analytics-serving export filters, kafka2mqtt-manager filters\nand process deployments (filter_ids) use the opposite order\n\"\u003cpipeline id\u003e:\u003coperator id\u003e\"; a reference taken from there has to be turned\nround. One that is not is rejected or corrected, as the engine's\nswapped_filter_id_handling says.",
+                    "type": "string"
+                },
+                "filterType": {
+                    "description": "FilterType is \"deviceId\", \"ImportId\" or \"operatorId\"; any other value is read\nas \"deviceId\".",
+                    "type": "string"
+                },
+                "topicName": {
+                    "type": "string"
+                },
+                "values": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/lib.NodeValue"
+                    }
+                }
+            }
+        },
+        "lib.NodeValue": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                }
+            }
+        },
+        "lib.PipelineNode": {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/lib.NodeConfig"
+                    }
+                },
+                "inputSelections": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/lib.InputSelection"
+                    }
+                },
+                "inputs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/lib.NodeInput"
+                    }
+                },
+                "nodeId": {
+                    "type": "string"
+                },
+                "persistData": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "lib.PipelineRequest": {
+            "type": "object",
+            "properties": {
+                "consumeAllMessages": {
+                    "type": "boolean"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "flowId": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "mergeStrategy": {
+                    "type": "string"
+                },
+                "metrics": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "nodes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/lib.PipelineNode"
+                    }
+                },
+                "windowTime": {
+                    "type": "integer"
                 }
             }
         },

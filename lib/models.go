@@ -55,10 +55,20 @@ type NodeConfig struct {
 }
 
 type NodeInput struct {
-	FilterType string      `json:"filterType,omitempty"`
-	FilterIds  string      `json:"filterIds,omitempty"`
-	TopicName  string      `json:"topicName,omitempty"`
-	Values     []NodeValue `json:"values,omitempty"`
+	// FilterType is "deviceId", "ImportId" or "operatorId"; any other value is read
+	// as "deviceId".
+	FilterType string `json:"filterType,omitempty"`
+	// FilterIds are the comma-separated ids the input reads, per FilterType: device
+	// ids, import instance ids, or operator references. An operator reference is
+	// "<operator id>:<pipeline id>" of a deployed pipeline, or a bare operator id of
+	// the same pipeline. analytics-serving export filters, kafka2mqtt-manager filters
+	// and process deployments (filter_ids) use the opposite order
+	// "<pipeline id>:<operator id>"; a reference taken from there has to be turned
+	// round. One that is not is rejected or corrected, as the engine's
+	// swapped_filter_id_handling says.
+	FilterIds string      `json:"filterIds,omitempty"`
+	TopicName string      `json:"topicName,omitempty"`
+	Values    []NodeValue `json:"values,omitempty"`
 }
 
 type NodeValue struct {
