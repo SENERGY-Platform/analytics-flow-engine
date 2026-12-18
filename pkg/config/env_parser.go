@@ -17,6 +17,8 @@
 package config
 
 import (
+	"reflect"
+
 	sb_config_hdl "github.com/SENERGY-Platform/go-service-base/config-hdl"
 	sb_config_env_parser "github.com/SENERGY-Platform/go-service-base/config-hdl/env_parser"
 	sb_config_types "github.com/SENERGY-Platform/go-service-base/config-hdl/types"
@@ -26,4 +28,14 @@ var envTypeParser = []sb_config_hdl.EnvTypeParser{
 	sb_config_types.SecretEnvTypeParser,
 	sb_config_env_parser.DurationEnvTypeParser,
 	sb_config_types.DurationEnvTypeParser,
+	swappedFilterIdHandlingEnvTypeParser,
+}
+
+// swappedFilterIdHandlingEnvTypeParser reads SWAPPED_FILTER_ID_HANDLING into its named
+// string type. The loader sets only a plain string itself and panics on any other
+// type of that kind; New validates the value.
+func swappedFilterIdHandlingEnvTypeParser() (reflect.Type, sb_config_hdl.EnvParser) {
+	return reflect.TypeFor[SwappedFilterIdHandling](), func(_ reflect.Type, val string, _ []string, _ map[string]string) (any, error) {
+		return SwappedFilterIdHandling(val), nil
+	}
 }

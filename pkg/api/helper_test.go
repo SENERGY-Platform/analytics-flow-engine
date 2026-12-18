@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/SENERGY-Platform/analytics-flow-engine/lib"
+	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/service"
 	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/util"
 )
 
@@ -49,5 +50,22 @@ func TestHandleErrorAnswersBadInputWith400(t *testing.T) {
 	err := handleError(fmt.Errorf("export: %w", lib.NewInputError(errors.New("unknown export"))))
 	if got := util.GetStatusCode(err); got != http.StatusBadRequest {
 		t.Fatalf("status = %d for %v, want 400", got, err)
+	}
+}
+
+// Only the swapped-reference hint is passed on; any other bad request keeps the fixed
+// text, since its message may name internals.
+func TestOtherBadRequestsKeepTheFixedText(t *testing.T) {
+	err := handleError(fmt.Errorf("operator op-1: %w", lib.NewInputError(errors.New("import imp-1 has 2 exports"))))
+	if err.Error() != MessageBadInput {
+		t.Errorf("text = %q, want %q", err.Error(), MessageBadInput)
+	}
+}
+
+func TestTheSwappedReferenceHintIsPassedOn(t *testing.T) {
+	swapped := &service.SwappedOperatorRefsError{Refs: []string{"pipe-9:src-op"}}
+	err := handleError(fmt.Errorf("setup: %w", lib.NewInputError(swapped)))
+	if err.Error() != swapped.Error() || util.GetStatusCode(err) != http.StatusBadRequest {
+		t.Errorf("%d %q, want 400 %q", util.GetStatusCode(err), err.Error(), swapped.Error())
 	}
 }

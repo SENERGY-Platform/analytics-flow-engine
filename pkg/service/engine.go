@@ -30,6 +30,7 @@ import (
 	"github.com/SENERGY-Platform/analytics-flow-engine/lib/access"
 	"github.com/SENERGY-Platform/analytics-flow-engine/lib/exports"
 	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/baggage"
+	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/config"
 	kubernetes_api "github.com/SENERGY-Platform/analytics-flow-engine/pkg/kubernetes-api"
 	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/util"
 	parser "github.com/SENERGY-Platform/analytics-parser/lib"
@@ -57,6 +58,9 @@ type FlowEngine struct {
 	locks *pipelineLocks
 	// registryRetryInterval is the pause between tries of an update's final registry write.
 	registryRetryInterval time.Duration
+	// swappedFilterIdHandling says what a request gets whose operator input looks
+	// swapped; anything but correct rejects it. See configureOperators.
+	swappedFilterIdHandling config.SwappedFilterIdHandling
 }
 
 const (
@@ -72,7 +76,8 @@ func NewFlowEngine(
 	deviceRepositoryService DeviceRepositoryService,
 	pipelineService PipelineApiService,
 	exportLister exports.Lister,
-	mqtt Publisher) *FlowEngine {
+	mqtt Publisher,
+	swappedFilterIdHandling config.SwappedFilterIdHandling) *FlowEngine {
 	f := &FlowEngine{
 		driver:                  driver,
 		parsingService:          parsingService,
@@ -84,6 +89,7 @@ func NewFlowEngine(
 		mqtt:                    mqtt,
 		locks:                   newPipelineLocks(),
 		registryRetryInterval:   defaultRegistryRetryInterval,
+		swappedFilterIdHandling: swappedFilterIdHandling,
 	}
 	return f
 }
@@ -413,19 +419,11 @@ func (f *FlowEngine) setupPipeline(ctx context.Context, pipelineRequest lib.Pipe
 	pipeline := setPipelineModel(pipelineRequest, parsedPipeline)
 	tmpPipeline := createOperatorConfig(parsedPipeline)
 
-	configuredOperators, err := addOperatorConfigs(ctx, pipelineRequest, tmpPipeline, f.deviceRepositoryService, userId, token)
+	configuredOperators, err := f.configureOperators(ctx, pipelineRequest, tmpPipeline, userId, token)
 	if err != nil {
 		return nil, err
 	}
 	pipeline.Operators = configuredOperators
-
-	// Only here are the input topics final. checkAccess above authorized the flow
-	// and the operators, which the request names directly; what a topic reads is
-	// decided by the parser and by addOperatorConfigs together, so checking the
-	// request would leave whatever those two add unchecked.
-	if err = f.checkTopicAccess(ctx, pipeline.Operators, token); err != nil {
-		return nil, lib.NewForbiddenError(fmt.Errorf("checkAccess failed: %w", err))
-	}
 
 	f.setPlatformOperatorConfig(pipeline.Operators)
 

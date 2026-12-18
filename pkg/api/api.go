@@ -96,7 +96,7 @@ func CreateServer(ctx context.Context, cfg *config.Config, pipelineService servi
 	} else {
 		util.Logger.InfoContext(ctx, "import exports: analytics_serving_api_endpoint is empty, operators read imports from Kafka")
 	}
-	flowEngine := service.NewFlowEngine(driver, parser, permission, kafka2mqtt, deviceRepository, pipelineService, exportLister, mqtt)
+	flowEngine := service.NewFlowEngine(driver, parser, permission, kafka2mqtt, deviceRepository, pipelineService, exportLister, mqtt, cfg.SwappedFilterIdHandling)
 	flowEngine.Sync()
 
 	port := strconv.FormatInt(int64(cfg.ServerPort), 10)

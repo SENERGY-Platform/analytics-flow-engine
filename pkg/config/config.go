@@ -96,7 +96,21 @@ type Config struct {
 	// may lack a registry entry before the cleanup takes the registry for incomplete and
 	// refuses; it is only applied when more than five pipeline ids are orphaned.
 	CleanupMaxOrphanShare float64 `json:"cleanup_max_orphan_share" env_var:"CLEANUP_MAX_ORPHAN_SHARE"`
+	// SwappedFilterIdHandling is what a pipeline request gets whose operator input
+	// names "pipelineId:operatorId" where filterIds expects "operatorId:pipelineId":
+	// SwappedFilterIdReject refuses it as a bad request, SwappedFilterIdCorrect swaps
+	// the two ids back before anything is stored or deployed. Only requests are
+	// looked at; the startup sync recreates stored pipelines as they are.
+	SwappedFilterIdHandling SwappedFilterIdHandling `json:"swapped_filter_id_handling" env_var:"SWAPPED_FILTER_ID_HANDLING"`
 }
+
+// SwappedFilterIdHandling is a value of Config.SwappedFilterIdHandling.
+type SwappedFilterIdHandling string
+
+const (
+	SwappedFilterIdReject  SwappedFilterIdHandling = "reject"
+	SwappedFilterIdCorrect SwappedFilterIdHandling = "correct"
+)
 
 // DefaultCleanupMinAge is the default of CleanupMinAge.
 const DefaultCleanupMinAge = 15 * time.Minute
@@ -120,6 +134,7 @@ func New(path string) (*Config, error) {
 		OperatorTimescaleSecretKey: DefaultOperatorTimescaleSecretKey,
 		CleanupMinAge:              sb_config_types.Duration(DefaultCleanupMinAge),
 		CleanupMaxOrphanShare:      DefaultCleanupMaxOrphanShare,
+		SwappedFilterIdHandling:    SwappedFilterIdReject,
 		// A fresh slice per call: a config file's array is decoded into this one in place.
 		OperatorTimescaleTrustedImagePrefixes: []string{DefaultOperatorTimescaleTrustedImagePrefix},
 	}
@@ -139,6 +154,15 @@ func New(path string) (*Config, error) {
 	// Written as a negation, so NaN, which the environment parser accepts, is refused too.
 	if err == nil && !(cfg.CleanupMaxOrphanShare > 0 && cfg.CleanupMaxOrphanShare <= 1) {
 		err = fmt.Errorf("cleanup_max_orphan_share (CLEANUP_MAX_ORPHAN_SHARE) is %v, want 0 < x <= 1", cfg.CleanupMaxOrphanShare)
+	}
+	// The loader sets an env var that is present but empty, as a file sets "": both mean
+	// the default here, not an unknown mode.
+	if cfg.SwappedFilterIdHandling == "" {
+		cfg.SwappedFilterIdHandling = SwappedFilterIdReject
+	}
+	if err == nil && cfg.SwappedFilterIdHandling != SwappedFilterIdReject && cfg.SwappedFilterIdHandling != SwappedFilterIdCorrect {
+		err = fmt.Errorf("swapped_filter_id_handling (SWAPPED_FILTER_ID_HANDLING) is %q, want %q or %q",
+			cfg.SwappedFilterIdHandling, SwappedFilterIdReject, SwappedFilterIdCorrect)
 	}
 	return &cfg, err
 }

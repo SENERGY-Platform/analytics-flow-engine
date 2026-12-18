@@ -21,6 +21,7 @@ import (
 	"log/slog"
 
 	"github.com/SENERGY-Platform/analytics-flow-engine/lib"
+	"github.com/SENERGY-Platform/analytics-flow-engine/pkg/service"
 )
 
 func handleError(err error) error {
@@ -28,7 +29,12 @@ func handleError(err error) error {
 		return nil
 	}
 
+	var swapped *service.SwappedOperatorRefsError
 	switch {
+	case errors.As(err, &swapped):
+		// The one bad request whose text the caller gets: it names the reference and
+		// the order filterIds expects, which is how to fix the request.
+		return lib.NewInputError(errors.New(swapped.Error()))
 	case errors.As(err, new(*lib.NotFoundError)):
 		return lib.NewNotFoundError(errors.New(MessageNotFound))
 	case errors.As(err, new(*lib.ForbiddenError)):

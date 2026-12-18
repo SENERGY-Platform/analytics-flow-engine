@@ -358,3 +358,81 @@ func TestAnInvalidCleanupMaxOrphanShareFailsTheStart(t *testing.T) {
 		}
 	}
 }
+
+// Rejecting is the default: correcting rewrites what a caller sent, which a deployment
+// opts into.
+func TestSwappedFilterIdHandlingDefaultsToReject(t *testing.T) {
+	withOperatorTimescaleSecret(t)
+	cfg, err := New("")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if cfg.SwappedFilterIdHandling != SwappedFilterIdReject {
+		t.Errorf("swapped_filter_id_handling = %q, want reject", cfg.SwappedFilterIdHandling)
+	}
+}
+
+func TestSwappedFilterIdHandlingIsReadFromTheEnvironment(t *testing.T) {
+	withOperatorTimescaleSecret(t)
+	t.Setenv("SWAPPED_FILTER_ID_HANDLING", "correct")
+	cfg, err := New("")
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if cfg.SwappedFilterIdHandling != SwappedFilterIdCorrect {
+		t.Errorf("swapped_filter_id_handling = %q, want correct", cfg.SwappedFilterIdHandling)
+	}
+}
+
+func TestSwappedFilterIdHandlingIsReadFromAFile(t *testing.T) {
+	withOperatorTimescaleSecret(t)
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"swapped_filter_id_handling": "correct"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := New(path)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if cfg.SwappedFilterIdHandling != SwappedFilterIdCorrect {
+		t.Errorf("swapped_filter_id_handling from the file = %q, want correct", cfg.SwappedFilterIdHandling)
+	}
+}
+
+// A typo would otherwise fall through to one of the two modes unnoticed.
+func TestAnUnknownSwappedFilterIdHandlingFailsTheStart(t *testing.T) {
+	withOperatorTimescaleSecret(t)
+	for _, value := range []string{"ignore", "Reject", " correct"} {
+		t.Setenv("SWAPPED_FILTER_ID_HANDLING", value)
+		_, err := New("")
+		if err == nil {
+			t.Errorf("New accepted swapped_filter_id_handling %q", value)
+			continue
+		}
+		if !strings.Contains(err.Error(), "SWAPPED_FILTER_ID_HANDLING") {
+			t.Errorf("error = %q, want it to name the setting", err)
+		}
+	}
+}
+
+// An empty value, as a deployment template may leave it, is the default.
+func TestAnEmptySwappedFilterIdHandlingInTheEnvironmentMeansReject(t *testing.T) {
+	withOperatorTimescaleSecret(t)
+	t.Setenv("SWAPPED_FILTER_ID_HANDLING", "")
+	cfg, err := New("")
+	if err != nil || cfg.SwappedFilterIdHandling != SwappedFilterIdReject {
+		t.Errorf("swapped_filter_id_handling = %q, err %v; want reject", cfg.SwappedFilterIdHandling, err)
+	}
+}
+
+func TestAnEmptySwappedFilterIdHandlingInAFileMeansReject(t *testing.T) {
+	withOperatorTimescaleSecret(t)
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"swapped_filter_id_handling": ""}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := New(path)
+	if err != nil || cfg.SwappedFilterIdHandling != SwappedFilterIdReject {
+		t.Errorf("swapped_filter_id_handling = %q, err %v; want reject", cfg.SwappedFilterIdHandling, err)
+	}
+}
