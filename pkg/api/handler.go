@@ -108,7 +108,7 @@ func postPipeline(flowEngine service.FlowEngine) (string, string, gin.HandlerFun
 		var pipe *pipeApi.Pipeline
 		pipe, err := flowEngine.StartPipeline(c.Request.Context(), request, c.GetString(UserIdKey), c.GetHeader("Authorization"))
 		if err != nil {
-			util.Logger.ErrorContext(c.Request.Context(), "could not start pipeline",
+			util.Logger.Log(c.Request.Context(), errorLevel(err), "could not start pipeline",
 				"error", err, "method", "POST", "path", PipelinePath, "flowId", request.FlowId, "user", c.GetString(UserIdKey))
 			_ = c.Error(handleError(err))
 			return
@@ -141,7 +141,7 @@ func putPipeline(flowEngine service.FlowEngine) (string, string, gin.HandlerFunc
 		var pipe *pipeApi.Pipeline
 		pipe, err := flowEngine.UpdatePipeline(c.Request.Context(), request, c.GetString(UserIdKey), c.GetHeader("Authorization"))
 		if err != nil {
-			util.Logger.ErrorContext(c.Request.Context(), "could not update pipeline",
+			util.Logger.Log(c.Request.Context(), errorLevel(err), "could not update pipeline",
 				"error", err, "method", "PUT", "path", PipelinePath, "pipelineId", request.Id, "user", c.GetString(UserIdKey))
 			_ = c.Error(handleError(err))
 			return

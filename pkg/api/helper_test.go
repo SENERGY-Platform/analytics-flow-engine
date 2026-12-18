@@ -36,6 +36,7 @@ func TestErrorLevel(t *testing.T) {
 	}{
 		{"missing pipeline", lib.NewNotFoundError(errors.New("could not find pipeline x")), slog.LevelWarn},
 		{"foreign pipeline", lib.NewForbiddenError(lib.NewNotFoundError(errors.New("could not access pipeline x"))), slog.LevelWarn},
+		{"swapped operator input", lib.NewInputError(errors.New(`operator input "p:o" looks like "<pipeline id>:<operator id>"`)), slog.LevelWarn},
 		{"registry failure", errors.New("pipeline API - 500"), slog.LevelError},
 	}
 	for _, c := range cases {

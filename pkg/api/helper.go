@@ -46,11 +46,12 @@ func handleError(err error) error {
 	}
 }
 
-// errorLevel is the log level of a failed request. A missing or foreign pipeline is the
-// caller's matter and logs as a warning, since every ERROR line alerts.
+// errorLevel is the log level of a failed request. A missing or foreign pipeline, a
+// refused right or a bad request is the caller's matter and logs as a warning, since
+// every ERROR line alerts.
 func errorLevel(err error) slog.Level {
 	switch handleError(err).(type) {
-	case *lib.NotFoundError, *lib.ForbiddenError:
+	case *lib.NotFoundError, *lib.ForbiddenError, *lib.InputError:
 		return slog.LevelWarn
 	}
 	return slog.LevelError
